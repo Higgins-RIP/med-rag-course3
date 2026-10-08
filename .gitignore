@@ -1,0 +1,18 @@
+# 注意：gitignore 不支持行尾注释（写成 "data/  # 说明" 会被当成字面量匹配，等于没忽略）
+
+# 密钥：只在本机 .env 里，绝不进仓库
+.env
+
+# 可重跑重建的大件 —— 跑 README「一、跑起来」的 1~4 步即可重建
+data/
+models/
+wheels/
+
+# 运行期产物
+__pycache__/
+*.pyc
+
+# 建库过程中的冒烟/探针脚本，不是交付物
+_t*.py
+_probe_*.py
+_sh_pharma.json

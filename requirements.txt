@@ -1,0 +1,25 @@
+# 医药生物年报知识库 —— 运行依赖
+# 安装（国内镜像）：pip install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple
+#
+# 注意：本机跑的是 ONNX 版向量模型（onnxruntime），**不需要 torch / sentence-transformers**。
+# 这两个包体积几 GB，当初装过又卸了 —— 卸载后 10 题评测照样 10/10。
+
+# 采集 / 解析
+requests==2.34.2
+pymupdf==1.28.2          # PDF 抽正文 + 表格按行列还原
+
+# 检索
+jieba==0.42.1            # 中文分词，lcut_for_search
+rank-bm25==0.2.2         # BM25 倒排
+numpy==2.5.3
+
+# 向量（ONNX 推理，本机 CPU，语料不出本机）
+onnxruntime==1.30.0
+tokenizers==0.23.2
+huggingface-hub==1.33.0  # 只用来下载模型权重
+
+# 页面
+flask==3.1.3
+
+# 回答模型（可选，缺 DEEPSEEK_API_KEY 时页面照常召回、照常列出处，只是不生成那段话）
+# requests 已在上方
