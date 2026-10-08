@@ -1,0 +1,11 @@
+# 部署时**必须**排除：_build/ 是本机构建的中间产物
+#   _build/npm/    470MB —— 仅为了把 transformers.js / onnxruntime-web 拉下来
+#   _build/spans/   42MB —— 跨度向量的断点续跑分片，已合成进 data/vec.bin
+# 不排除的话这 512MB 会被整个传上去（Vercel 也有单文件体积限制）。
+_build/
+
+# 对账脚本，浏览器里用不到（它们靠 node 跑，见 README §五）
+verify_*.mjs
+
+# 说明文档（GitHub 上看就够了，不必进部署包）
+README.md

@@ -5,9 +5,15 @@
 **语料**：上交所「医药生物」行业 **16 家**上市公司，各取 **2025 年年度报告** +
 **2026 年半年度报告**，共 **32 份** PDF、约 **4500 页**、**81MB**。
 
-**检索**：向量（Qwen3-Embedding-0.6B，本机 CPU）+ BM25（jieba），RRF 融合。
+**检索**：向量 + BM25，RRF 融合。**两种形态，两个索引，成绩分开报**：
 
-**交付**：一条提问就能给出**带公司、报告期、页码、章节**的答案的页面。
+| 形态 | 嵌入模型 | 跑在哪 | 10 题 |
+|---|---|---|---|
+| **公网页**（点开就能用） | bge-small-zh-v1.5 · 512 维 · 24 MB | 浏览器内（wasm） | 9/10（K=8）· 10/10（K=16） |
+| 本机 Flask 全保真版 | Qwen3-Embedding-0.6B · 1024 维 · 613 MB | 本机 CPU | **10/10** |
+
+**交付**：一个能提问、能搜到相关文本、能把命中块可视化出来的页面，
+每块都带**公司、报告期、页码、章节**——公网页在公网上打开，另有本机全保真版可复现。
 
 ---
 
@@ -15,34 +21,72 @@
 
 | 作业原文要求 | 本仓库对应 |
 |---|---|
-| 选一个行业或一组公司（10 家以上） | 申万「医药生物」**16 家**上交所公司 → `src/companies.py`、下表§三 |
+| 选一个行业或一组公司（10 家以上） | 申万「医药生物」**16 家**上交所公司 → `src/companies.py`、下表§四 |
 | 从交易所网站下载年报 / 半年报全文 | 巨潮资讯网（证监会指定披露平台，`column=sse` 锁上交所栏目）→ `src/fetch_reports.py`，32 份 PDF 原件落 `data/pdf/` |
 | 提取文字、表格按行列还原 | `src/parse_pdf.py` → 9,062 个表格块按行列还原成真 Markdown 表（占全部块 64%） |
 | 切块带公司、章节、页码 | `src/chunk.py` → 14,109 块，每块带「公司｜报告期｜页码｜章节」 |
 | 建向量加 BM25 索引 | `src/build_index.py` → Qwen3-Embedding-0.6B（ONNX int8，本机 CPU，1024 维）+ jieba BM25，RRF(K=60) 融合 |
-| 做一个能提问、**答案带出处**的页面 | `src/app.py` → http://127.0.0.1:8000 ；截图见 `docs/shots/` |
+| 做一个能提问、**答案带出处**的页面 | 两种形态：**公网页**（纯静态，浏览器里有检索、点开就能用，见 §一）＋ 本机 Flask 全保真版 `src/app.py` → http://127.0.0.1:8000 |
 | 出 10 道题（至少 2 道跨公司的全景题） | `eval/questions.json` —— 10 题，其中**跨公司全景 3 道** |
 | 逐题记录召回了哪些块、答对没有、错在哪 | `eval/results.json`（逐块出处+双排名）、`eval/评测报告.md`（逐题人工判定与病因） |
-| **交付：代码仓库** | 本仓库（`src/` 全流水线 + `requirements.txt`） |
-| **交付：页面截图** | `docs/shots/q01_cross_metric.png`、`docs/shots/q06_single_hybrid.png` |
+| **交付：代码仓库** | 本仓库（`src/` 全流水线 + `web/` 公网页 + `requirements.txt`） |
+| **交付：页面截图** | 本机版：`docs/shots/q01_cross_metric.png`、`q06_single_hybrid.png`；公网页：`docs/shots/public-1-search.png`、`public-2-fulltext.png`、`public-3-mapclick.png` |
 | **交付：一页结论** | `docs/一页结论.md` |
 
 **评测结果**：10 题 **10/10** —— 但 3 道跨公司题**默认 hybrid 是 0/3**，靠新增的 `metric` 模式才做到 3/3。
-这条演进（hybrid → spread → metric）写在 `docs/一页结论.md` §三，是本次最主要的发现。
+这条演进（hybrid → spread → metric）写在 `docs/一页结论.md` §四，是本次最主要的发现。
 
 **复现验证**：2026-10-08 15:51 在本机重跑 `python src/run_eval.py`，
 `eval/results.json` 与首次**逐字节一致**（`评测报告.md` 只有生成时间戳变），仍 10/10。
-日志留在 `logs/eval_verify.txt`。
+这个结论不依赖日志：`eval/results.json` 本身就在仓库里，你重跑一遍就能拿它对比是否逐字节一致。
 
 > **关于「答案带出处」**：`DEEPSEEK_API_KEY` 配进 `med_rag/.env` 后，10 道题**全部生成了成段回答**，
-> 每条论断带 `[n]` 出处编号指回召回块（公司｜报告期｜页码）。见 `eval/results.json` 的 `answer` 字段、
-> `logs/eval_with_key.txt`。**密钥不入库**（`.env` 在 `.gitignore` 里，git 全历史已扫描过）。
+> 每条论断带 `[n]` 出处编号指回召回块（公司｜报告期｜页码）—— 见 `eval/results.json` 的 `answer` 字段。
+> 仓库只留生成结果，不留运行日志。**密钥不入库**（`.env` 在 `.gitignore` 里，git 全历史已扫描过）。
 > 页面在无 key 时也能用 —— 照常召回、照常列出处，只是不生成那段话；逐题判分靠**召回**而非措辞，
 > 所以生成环节配不配 key 都不影响 10/10 的判定，它是解耦到最后的一道工序。
 
 ---
 
-## 一、跑起来
+## 一、公网页（能在公网点开的那个）
+
+作业要的是「一个能搜、能返回相关文本、能把命中的文本块可视化出来的页面」。
+本机 Flask 版的 `127.0.0.1:8000` 只有自己电脑打得开，交上去等于交不了，
+所以另做了一份**纯静态**的：**没有服务端、没有 API key、没有任何请求带上密钥**，
+模型和检索全在浏览器里跑（ONNX wasm）。
+
+| | 公网页 | 本机 Flask 版 |
+|---|---|---|
+| 是什么 | 静态页，Vercel 托管，打开就能用 | 全保真版，本机 CPU，用于复现与评测 |
+| 嵌入模型 | bge-small-zh-v1.5（512 维 / 24 MB） | Qwen3-Embedding-0.6B（1024 维 / 613 MB） |
+| 词法通道 | 倒排 BM25 | rank_bm25 + jieba |
+| 10 题成绩 | **9/10**（K=8）/ 10/10（K=16） | **10/10** |
+| 代码 | `web/`（说明见 `web/README.md`） | `src/` |
+
+**为什么公网页不能也用 Qwen**：Vercel 的无服务器函数上限是**解压后 250 MB**，
+而 Qwen 的 int8 ONNX 是 **613 MB** —— 放不下，也没有常驻进程。
+所以要么不做页面，要么换能进浏览器的小模型；选了后者，并**如实报它自己的成绩**。
+
+> **两个索引，两套数字，不能混用。** 公网页的 9/10 是 bge-small-zh 在它自己的索引上
+> 跑出来的，本机版的 10/10 是 Qwen3-Embedding-0.6B 跑出来的。公网页唯一没中的那题
+> （q09，期望命中「集采」）也不是召不回：正确答案块在向量里排第 33、词法里排第 12，
+> **都在候选池里**，只是 RRF 融合后落在第 14 位，而界面默认只取 8 块 ——
+> 把 K 调到 16 就中了。同一题本机 Qwen 版在 K=8 下排第 7。
+> 逐题明细见 `eval/web_results.json`，怎么自己跑出来见 `web/README.md` §五。
+
+页面对齐了课件 slide 22/26 的四件事，都验过（`web/verify_page.mjs` 用真浏览器点出来的）：
+
+1. 提问 → 返回相关文本块 2. 命中的块在地图上高亮放大 3. 点任意点读该块**完整原文**
+（表格渲染成真 HTML 表）4. 问题的向量落到同一张语义地图上（金色菱形）
+
+首屏约 59 MB（模型 24.5 + 运行时 14.9 + 向量 11.2 + 词法 8.3 + 地图 0.5），
+之后浏览器缓存；块正文 17.4 MB **不首屏取**，点开某块时按 HTTP Range 只取那约 1 KB。
+用 PCA 不用 UMAP，是因为 PCA 能把新问题精确投影到图上；代价是它只解释 18.8% 的方差，
+所以地图上的远近**不能当相似度读**。
+
+---
+
+## 二、跑起来
 
 ```bash
 # 0. 依赖
@@ -63,6 +107,13 @@ python src/app.py                # http://127.0.0.1:8000
 
 # 6. 跑 10 道题
 python src/run_eval.py           # 结果 → eval/results.json + eval/评测报告.md
+
+# 7.（可选）公网页 —— 换了模型和索引，得单独建、单独量
+python src/fetch_web_assets.py   # bge-small-zh（24MB）+ transformers.js/ORT → web/
+python src/build_web.py          # 分窗嵌入 → web/data/（可断点续跑）
+python src/build_web_lex.py      # 词法倒排
+python src/eval_web.py           # 公网页自己的成绩 → eval/web_results.json
+cd web && python -m http.server 8791   # 本地预览；部署见 web/README.md §六
 ```
 
 **没有 API key 也能跑全流程。** 页面照常召回、照常标出处，只是不生成那段话。
@@ -76,7 +127,7 @@ DEEPSEEK_API_KEY=sk-xxxxxxxx
 
 ---
 
-## 二、目录对应流水线的哪一环
+## 三、目录对应流水线的哪一环
 
 ```
 med_rag/
@@ -91,15 +142,26 @@ med_rag/
 │   ├─ build_index.py      ④ 索引：向量 + BM25
 │   ├─ retrieve.py         ⑤ 检索：混合 + RRF
 │   ├─ app.py              ⑥ 页面：提问、答案、出处、散点图
-│   └─ run_eval.py         ⑦ 评测：10 题逐题记录召回
+│   ├─ run_eval.py         ⑦ 评测：10 题逐题记录召回
+│   ├─ web_search.py       公网页的检索核心（retrieve.py 的移植，简化版）
+│   ├─ build_web.py        公网页索引：分窗嵌入 512 维 int8 + PCA 地图
+│   ├─ build_web_lex.py    公网页词法倒排（BM25，不设 df 上限）
+│   ├─ fetch_web_assets.py 公网页资源：bge-small-zh + transformers.js + ORT
+│   └─ eval_web.py         公网页成绩（**与 eval/ 那套是两码事**）
 ├─ data/                   pdf / parsed / index（可重跑重建，不进版本库）
+├─ web/                    公网页：index.html + app.js + retrieve.js + 对账脚本
 ├─ eval/                   questions.json · results.json · 评测报告.md
-└─ docs/                   数据源说明 · 踩坑记录 · 结论
+│                          web_results.json · query_vectors.json（公网页那套）
+└─ docs/                   数据源说明 · 踩坑记录 · 结论 · shots/ 截图
 ```
+
+**`retrieve.py` 和 `web/retrieve.js` 是同一套逻辑的两份实现**（一份 Python、一份 JS），
+改一边就得改另一边。它们不会悄悄走偏，因为 `web/verify_retrieve.mjs` 会拿 10 道题
+把两边逐位对一遍 —— 这也是为什么公网页的成绩可以当真：跑的是真代码，不是"看着一样"。
 
 ---
 
-## 三、语料范围
+## 四、语料范围
 
 16 家，覆盖申万「医药生物」一级行业下的 9 个三级子行业：
 
@@ -124,7 +186,7 @@ med_rag/
 
 ---
 
-## 四、几个刻意的设计决定
+## 五、几个刻意的设计决定
 
 **1. 数据源走巨潮，不走上交所自建接口。**
 巨潮资讯网是证监会指定的信息披露平台，上交所上市公司在此同步披露，
@@ -152,7 +214,7 @@ med_rag/
 
 ---
 
-## 五、规矩
+## 六、规矩
 
 - **密钥只从 `.env` 读**，不进代码、不进日志、不上屏。页面和日志只回报「已配置/未配置」。
 - **质量门不通过就不往下走**：`verify_pdfs.py` 报错就别建索引，宁可不做，不做错的。

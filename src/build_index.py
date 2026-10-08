@@ -13,7 +13,7 @@
   所以本文件做了两件事，下面各有说明：多进程分片、断点续跑。
 
 -------------------------------- 并行结构 --------------------------------
-实测（src/bench_embed.py，32 块真实样本、总线程固定为 10）：
+实测（32 块真实样本、总线程固定为 10、i7-12700，2026-10-07）：
 
     1 进程 × 10 线程    0.72 块/秒
     2 进程 ×  5 线程    0.68 块/秒
@@ -151,7 +151,7 @@ def _encode_task(job: tuple) -> tuple:
     # mem_arena=False：多进程场景必须关。
     # 开着的话每个进程的内存池会随工作量一直涨（实测涨到 5GB），
     # 8 个进程就是 40GB，直接把机器压进交换区 —— 反过来把自己拖慢。
-    # 关掉后恒定在约 700MB，代价只是单进程慢 14%（见 bench_mem.py）。
+    # 关掉后恒定在约 700MB，代价只是单进程慢 14%。
     model = Qwen3Embedder(threads=threads, mem_arena=False)
     vecs = model.encode_documents(texts, batch_size=8, max_tokens=MAX_TOKENS)
     np.save(shard, vecs.astype("float32"))

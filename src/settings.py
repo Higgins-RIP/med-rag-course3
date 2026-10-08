@@ -44,6 +44,28 @@ VEC_DIM = 1024         # Qwen3-Embedding-0.6B 原生维度
 EMBED_MODEL = "Qwen/Qwen3-Embedding-0.6B"
 MODEL_DIR = ROOT / "models" / "Qwen3-Embedding-0.6B-ONNX"   # ONNX int8 权重
 
+# ---- 公网页（web/，纯静态，检索在浏览器里跑） ----------------------------
+# 与上面那套**是两套独立的东西**，别混：
+#   本机 Flask 版 = Qwen3-Embedding-0.6B（613MB / 1024 维 / 32K 上下文），索引在服务端建；
+#   公网页       = bge-small-zh-v1.5（24MB / 512 维 / 512 token），索引在浏览器里建。
+# 为什么必须两套：Vercel 的 Serverless 函数上限 250MB（解压后），613MB 的 Qwen 装不进去。
+# 两套的索引、评测口径、准确率都独立，文档里必须分开陈述。
+WEB_DIR = ROOT / "web"
+WEB_MODEL_SUBDIR = "Xenova/bge-small-zh-v1.5"    # 必须与 HF 仓库同构，否则前端找不到
+WEB_MODEL_DIR = WEB_DIR / "models" / WEB_MODEL_SUBDIR
+WEB_VENDOR_DIR = WEB_DIR / "vendor"
+WEB_DATA_DIR = WEB_DIR / "data"                  # 构建产物，gitignore
+WEB_BUILD_DIR = WEB_DIR / "_build"               # npm 与分片中间态，gitignore
+
+# 512 是 bge-small-zh 的硬上限（config.json 的 max_position_embeddings）。
+# 我们 56% 的块超过 512 字，所以块要切成多个「跨度」分别编码，检索时取最大值
+# —— 见 build_web.py 的说明。
+WEB_SPAN_TOKENS = 512
+WEB_SPAN_OVERLAP = 64
+# bge-zh-v1.5 官方的查询指令。查询侧加、文档侧不加（非对称检索），
+# 与本机 Qwen 版的 QUERY_INSTRUCTION 是同一个道理。
+WEB_QUERY_PREFIX = "为这个句子生成表示以用于检索相关文章："
+
 # ---- 运行开关 ------------------------------------------------------------
 # HuggingFace 直连被墙，hf-mirror 通 —— 必须在 import transformers 之前设好。
 os.environ.setdefault("HF_ENDPOINT", "https://hf-mirror.com")

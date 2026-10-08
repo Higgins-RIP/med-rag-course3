@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>医药生物年报知识库 · 语义地图与检索</title>
+<link rel="stylesheet" href="/style.css">
+
+<!--
+  import map 是这一页能跑起来的关键，不是可选装饰。
+
+  @huggingface/transformers 的浏览器构建（transformers.web.min.js）**不是自包含的**，
+  它里面写着两个裸包名导入：
+      import ... from "onnxruntime-common"
+      import ... from "onnxruntime-web/webgpu"
+  浏览器不认识裸包名（那是打包器/node 的事），不加这张表就整个模块加载失败。
+
+  这里还有第二个目的：把 transformers 请求的 `onnxruntime-web/webgpu` **改指到
+  wasm-only 的构建**。ORT 各构建的体积差一倍：
+      ort.wasm.min.mjs     → ort-wasm-simd-threaded.wasm   14.3MB   ← 指到这个
+      ort.min.mjs          → jsep.wasm                     28.4MB
+      ort.webgpu.min.mjs   → asyncify.wasm                 26.9MB
+  我们只用 wasm 后端（提问时显式传 device:'wasm'），WebGPU 那 14MB 是白付的，
+  所以在这里把它换掉。
+-->
+<script type="importmap">
+{
+  "imports": {
+    "onnxruntime-common": "/vendor/ort-common/index.js",
+    "onnxruntime-web/webgpu": "/vendor/ort.wasm.min.mjs",
+    "onnxruntime-web": "/vendor/ort.wasm.min.mjs"
+  }
+}
+</script>
+</head>
+<body>
+
+<header>
+  <h1>医药生物年报知识库</h1>
+  <span class="stat" id="stat">载入中…</span>
+  <span class="stat" style="margin-left:auto">
+    公网演示版（bge-small-zh · 浏览器内检索）· 本机 Flask 版为 Qwen3-Embedding-0.6B
+  </span>
+</header>
+
+<div class="bar">
+  <input type="text" id="q" placeholder="例：哪家公司 2025 年研发投入最高？ / 恒瑞医药 2025 年营业收入是多少？">
+  <select id="k">
+    <option value="8" selected>取 8 块</option>
+    <option value="16">取 16 块</option>
+    <option value="32">取 32 块</option>
+  </select>
+  <button id="go">提问</button>
+  <button id="reset" class="ghost">重置</button>
+  <span class="hint" id="hint">点地图上任意一点可看该块原文</span>
+</div>
+
+<div class="main">
+  <div class="left">
+    <canvas id="cv"></canvas>
+    <div class="legend" id="lg"></div>
+    <div class="maptools">
+      <button id="zin">放大</button>
+      <button id="zout">缩小</button>
+      <button id="zfit">复位</button>
+      <span id="mzoom"></span>
+    </div>
+  </div>
+  <div class="right">
+    <div id="panel">
+      <p class="panel-h">原文 / 结果</p>
+      <div class="empty">
+        点左边地图上的任意一点，这里显示那一块的完整原文。<br><br>
+        提问后，命中的块会在地图上被圈出来，并在这里列成卡片。
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="tip" id="tip"></div>
+
+<script type="module" src="/app.js"></script>
+</body>
+</html>

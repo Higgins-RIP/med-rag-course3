@@ -11,8 +11,21 @@ wheels/
 # 运行期产物
 __pycache__/
 *.pyc
+logs/
+
+# 公网页的生成物：体积大（模型 24MB + 向量 7MB + 文本 5MB + JS 运行时 15MB），
+# 且全部可由 src/fetch_web_assets.py + src/build_web.py 重建。
+# 部署 Vercel 时从本机上传，不进仓库。
+# 上面那条不带斜杠的 `data/`、`models/` 其实已经能匹配到 web/ 下的同名目录，
+# 但这里仍然逐条写出：靠「未锚定目录名恰好也覆盖子目录」这种巧合来忽略
+# 关键产物，下次谁改一下就静默失效了。
+web/data/
+web/models/
+web/vendor/
+web/_build/
 
 # 建库过程中的冒烟/探针脚本，不是交付物
 _t*.py
+_t*.mjs
 _probe_*.py
 _sh_pharma.json
